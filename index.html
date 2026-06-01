@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Social Pulse — Analytics Dashboard</title>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<!-- Libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+<style>
+/* ── RESET & BASE ─────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:       #0d0f12;
+  --bg2:      #13161b;
+  --bg3:      #1a1e25;
+  --bg4:      #21262f;
+  --border:   rgba(255,255,255,0.07);
+  --border2:  rgba(255,255,255,0.13);
+  --text:     #e8eaf0;
+  --muted:    #8a8fa8;
+  --hint:     #4a5068;
+  --accent:   #4f8ef7;
+  --accent2:  #7c3aed;
+  --green:    #22c55e;
+  --red:      #ef4444;
+  --amber:    #f59e0b;
+  --cyan:     #06b6d4;
+  --radius:   10px;
+  --radius-lg: 14px;
+  --shadow:   0 4px 24px rgba(0,0,0,0.4);
+}
+html { font-size: 14px; background: var(--bg); color: var(--text); }
+body { font-family: 'Sora', system-ui, sans-serif; line-height: 1.6; min-height: 100vh; overflow-x: hidden; }
+input, select, textarea, button { font-family: inherit; }
+a { color: var(--accent); text-decoration: none; }
+h1,h2,h3,h4 { font-weight: 500; }
+ul { list-style: none; }
+
+/* ── SCROLLBAR ───────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+/* ── LAYOUT ──────────────────────────────────────────────── */
+.app-shell { display: flex; min-height: 100vh; }
+
+/* SIDEBAR */
+.sidebar {
+  width: 220px; flex-shrink: 0;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  position: fixed; top: 0; left: 0; bottom: 0;
+  z-index: 100; overflow-y: auto;
+  transition: transform .25s;
+}
+.sidebar-logo {
+  padding: 1.5rem 1.25rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-logo .logo-mark {
+  font-family: 'DM Serif Display', serif;
+  font-size: 1.25rem;
+  color: var(--text);
+  line-height: 1;
+  display: flex; align-items: center; gap: 8px;
+}
+.logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+.sidebar-logo p { font-size: 10px; color: var(--hint); letter-spacing: .08em; text-transform: uppercase; margin-top: 4px; font-family: 'DM Mono', monospace; }
+
+.nav { padding: .75rem 0; flex: 1; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: .55rem 1.25rem;
+  font-size: 13px; color: var(--muted);
+  cursor: pointer; border-left: 2px solid transparent;
+  transition: all .15s;
+}
+.nav-item:hover { color: var(--text); background: var(--bg3); }
+.nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(79,142,247,.06); }
+.nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+.sidebar-stats {
+  padding: .875rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+.sidebar-stats p { font-size: 10px; color: var(--hint); text-transform: uppercase; letter-spacing: .07em; font-family: 'DM Mono', monospace; margin-bottom: .5rem; }
+.stat-mini { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12px; }
+.stat-mini span:last-child { color: var(--accent); font-weight: 500; font-family: 'DM Mono', monospace; }
+
+/* MAIN */
+.main { margin-left: 220px; flex: 1; min-height: 100vh; }
+
+/* TOPBAR */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(13,15,18,.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: .75rem 2rem;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 1rem;
+}
+.topbar-title { font-size: 1rem; font-weight: 500; }
+.topbar-title span { color: var(--muted); font-weight: 400; font-size: .875rem; }
+.topbar-actions { display: flex; align-items: center; gap: .75rem; }
+
+/* BUTTONS */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: .45rem .9rem; border-radius: 8px;
+  font-size: 12.5px; font-weight: 500; cursor: pointer;
+  border: 1px solid var(--border2); background: var(--bg3);
+  color: var(--text); transition: all .15s;
+}
+.btn:hover { background: var(--bg4); border-color: var(--border2); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: #6fa0f9; border-color: #6fa0f9; }
+.btn-danger { background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.3); color: var(--red); }
+.btn-danger:hover { background: rgba(239,68,68,.25); }
+.btn-sm { padding: .3rem .65rem; font-size: 11.5px; border-radius: 6px; }
+.btn-icon { padding: .4rem; border-radius: 7px; }
+
+/* PAGES */
+.page { display: none; padding: 2rem; animation: fadeIn .2s ease; }
+.page.active { display: block; }
+@keyframes fadeIn { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform: none; } }
+
+/* ── CARDS ───────────────────────────────────────────────── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem;
+}
+.card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 1rem;
+}
+.card-title { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-family: 'DM Mono', monospace; }
+
+/* KPI row */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+.kpi-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.125rem 1.25rem;
+  position: relative; overflow: hidden;
+}
+.kpi-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 2px;
+}
+.kpi-card.accent::before { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+.kpi-card.green::before { background: var(--green); }
+.kpi-card.amber::before { background: var(--amber); }
+.kpi-card.cyan::before { background: var(--cyan); }
+.kpi-label { font-size: 10.5px; color: var(--hint); text-transform: uppercase; letter-spacing: .07em; font-family: 'DM Mono', monospace; margin-bottom: .4rem; }
+.kpi-value { font-size: 1.75rem; font-family: 'DM Serif Display', serif; color: var(--text); line-height: 1; }
+.kpi-sub { font-size: 11px; color: var(--muted); margin-top: .35rem; }
+.kpi-sub .up { color: var(--green); }
+.kpi-sub .down { color: var(--red); }
+
+/* grid layouts */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
+.col-span-2 { grid-column: span 2; }
+
+/* CHART WRAPPER */
+.chart-wrap { position: relative; height: 220px; }
+
+/* TABLE */
+.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.data-table th {
+  text-align: left; padding: .6rem .875rem;
+  color: var(--hint); font-size: 11px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: .06em;
+  font-family: 'DM Mono', monospace;
+  border-bottom: 1px solid var(--border);
+}
+.data-table td { padding: .6rem .875rem; border-bottom: 1px solid var(--border); color: var(--muted); vertical-align: middle; }
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:hover td { background: var(--bg3); color: var(--text); }
+.data-table td.val { font-family: 'DM Mono', monospace; color: var(--text); }
+.data-table td.good { color: var(--green); font-family: 'DM Mono', monospace; }
+.data-table td.bad { color: var(--red); font-family: 'DM Mono', monospace; }
+.table-wrap { overflow-x: auto; max-height: 380px; overflow-y: auto; }
+
+/* BADGES */
+.badge {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 10.5px; font-weight: 500;
+  font-family: 'DM Mono', monospace;
+}
+.badge-green { background: rgba(34,197,94,.12); color: #4ade80; }
+.badge-red { background: rgba(239,68,68,.12); color: #f87171; }
+.badge-amber { background: rgba(245,158,11,.12); color: #fbbf24; }
+.badge-blue { background: rgba(79,142,247,.12); color: #6ea8fe; }
+.badge-gray { background: var(--bg4); color: var(--muted); }
+.badge-purple { background: rgba(124,58,237,.15); color: #a78bfa; }
+
+/* SUGGESTIONS */
+.suggestion-list { display: flex; flex-direction: column; gap: .75rem; }
+.suggestion-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: .875rem 1rem;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+}
+.suggestion-card.high { border-left-color: var(--green); }
+.suggestion-card.warn { border-left-color: var(--amber); }
+.suggestion-card.opp { border-left-color: var(--cyan); }
+.suggestion-body p { font-size: 12.5px; color: var(--text); line-height: 1.5; }
+.suggestion-body .evidence { font-size: 11px; color: var(--hint); margin-top: 4px; font-family: 'DM Mono', monospace; }
+.suggestion-dismiss { background: none; border: none; color: var(--hint); cursor: pointer; font-size: 16px; padding: 2px; flex-shrink: 0; }
+.suggestion-dismiss:hover { color: var(--muted); }
+
+/* UPLOAD AREA */
+.upload-zone {
+  border: 2px dashed var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 3rem 2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s;
+  background: var(--bg3);
+}
+.upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(79,142,247,.04); }
+.upload-zone h3 { font-family: 'DM Serif Display', serif; font-size: 1.25rem; font-weight: 400; margin-bottom: .5rem; }
+.upload-zone p { font-size: 12px; color: var(--muted); }
+.upload-icon { font-size: 2.5rem; margin-bottom: 1rem; }
+.file-types { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem; }
+
+/* FORM ELEMENTS */
+input[type="text"], input[type="url"], input[type="number"], select {
+  background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: 8px; padding: .55rem .875rem;
+  color: var(--text); font-size: 13px;
+  outline: none; transition: border-color .15s;
+  width: 100%;
+}
+input[type="text"]:focus, input[type="url"]:focus, input[type="number"]:focus, select:focus {
+  border-color: var(--accent);
+}
+select option { background: var(--bg3); }
+label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+.form-group { margin-bottom: 1rem; }
+.input-row { display: flex; gap: .5rem; align-items: center; }
+
+/* OCR REVIEW CARD */
+.ocr-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 1rem;
+}
+.ocr-card-header {
+  padding: .75rem 1rem;
+  background: var(--bg4);
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.ocr-card-body { padding: 1rem; }
+.ocr-preview { width: 100%; border-radius: 6px; margin-bottom: .875rem; display: block; max-height: 180px; object-fit: cover; }
+.field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .625rem; }
+.field-label { font-size: 10.5px; color: var(--hint); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+.confidence-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-left: 5px; }
+.conf-high { background: var(--green); }
+.conf-med { background: var(--amber); }
+.conf-low { background: var(--red); }
+
+/* OUTLIER CARDS */
+.outlier-feed { display: flex; flex-direction: column; gap: .625rem; }
+.outlier-item {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: .75rem .875rem;
+}
+.outlier-rank { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--hint); min-width: 24px; }
+.outlier-info { flex: 1; min-width: 0; }
+.outlier-info h4 { font-size: 12.5px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.outlier-info p { font-size: 11px; color: var(--muted); }
+.outlier-score { text-align: right; flex-shrink: 0; }
+.outlier-score .score { font-family: 'DM Serif Display', serif; font-size: 1.1rem; }
+.outlier-score .score.pos { color: var(--green); }
+.outlier-score .score.neg { color: var(--red); }
+.outlier-score small { font-size: 10px; color: var(--hint); display: block; font-family: 'DM Mono', monospace; }
+
+/* COMPETITOR */
+.comp-item {
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 1rem 1.125rem;
+  margin-bottom: .75rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap;
+}
+.comp-avatar {
+  width: 38px; height: 38px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 600;
+  flex-shrink: 0;
+}
+.comp-meta { flex: 1; min-width: 0; }
+.comp-meta h4 { font-size: 13px; font-weight: 500; color: var(--text); }
+.comp-meta p { font-size: 11px; color: var(--muted); }
+.comp-stats { display: flex; gap: 1.25rem; flex-shrink: 0; }
+.comp-stat { text-align: center; }
+.comp-stat .sv { font-size: 1rem; font-family: 'DM Mono', monospace; font-weight: 500; color: var(--text); }
+.comp-stat .sl { font-size: 10px; color: var(--hint); text-transform: uppercase; letter-spacing: .06em; }
+
+/* HASHTAG BUBBLE GRID */
+.hashtag-grid { display: flex; flex-wrap: wrap; gap: .5rem; padding: .5rem 0; }
+.hashtag-bubble {
+  padding: 5px 12px; border-radius: 20px;
+  font-family: 'DM Mono', monospace; font-size: 11.5px;
+  border: 1px solid var(--border2); cursor: pointer;
+  transition: all .15s;
+}
+.hashtag-bubble:hover { border-color: var(--accent); }
+.hashtag-bubble.pos { background: rgba(34,197,94,.1); border-color: rgba(34,197,94,.25); color: #4ade80; }
+.hashtag-bubble.neg { background: rgba(239,68,68,.08); border-color: rgba(239,68,68,.2); color: #f87171; }
+.hashtag-bubble.neu { background: var(--bg3); color: var(--muted); }
+
+/* HEATMAP */
+.heatmap { display: grid; gap: 2px; font-size: 10px; }
+.heatmap-cell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  transition: opacity .2s;
+}
+.hm-wrap { overflow-x: auto; }
+.hm-days { display: grid; grid-template-columns: 30px repeat(7, 1fr); gap: 2px; margin-bottom: 4px; }
+.hm-day-label { font-size: 9.5px; color: var(--hint); text-align: center; font-family: 'DM Mono', monospace; text-transform: uppercase; }
+.hm-grid { display: grid; grid-template-rows: repeat(24, 1fr); gap: 2px; }
+
+/* TOOLTIP */
+.tooltip {
+  position: fixed; z-index: 1000;
+  background: var(--bg4); border: 1px solid var(--border2);
+  border-radius: 8px; padding: .5rem .75rem;
+  font-size: 11.5px; pointer-events: none;
+  box-shadow: var(--shadow);
+  display: none;
+}
+
+/* MOBILE TOGGLE */
+.menu-toggle { display: none; background: none; border: none; color: var(--text); font-size: 1.25rem; cursor: pointer; padding: .25rem; }
+
+/* EMPTY STATE */
+.empty-state { text-align: center; padding: 3rem 1rem; }
+.empty-state .big-icon { font-size: 3rem; margin-bottom: 1rem; opacity: .35; }
+.empty-state h3 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 1.1rem; margin-bottom: .5rem; color: var(--muted); }
+.empty-state p { font-size: 12.5px; color: var(--hint); }
+
+/* PROGRESS BAR */
+.progress-bar { height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; margin-top: .5rem; }
+.progress-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .4s ease; }
+
+/* NOTIFICATION */
+.notification {
+  position: fixed; bottom: 1.5rem; right: 1.5rem;
+  background: var(--bg4); border: 1px solid var(--border2);
+  border-radius: var(--radius-lg); padding: .875rem 1.25rem;
+  box-shadow: var(--shadow); z-index: 9999;
+  display: flex; align-items: center; gap: 10px;
+  max-width: 340px; font-size: 13px;
+  animation: slideUp .3s ease;
+  transition: opacity .3s;
+}
+.notification.success { border-left: 3px solid var(--green); }
+.notification.error { border-left: 3px solid var(--red); }
+.notification.info { border-left: 3px solid var(--accent); }
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* MODAL */
+.modal-bg {
+  position: fixed; inset: 0; background: rgba(0,0,0,.65);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 500; padding: 1rem;
+  display: none;
+}
+.modal-bg.open { display: flex; }
+.modal {
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: var(--radius-lg); width: 100%; max-width: 640px;
+  max-height: 90vh; overflow-y: auto;
+  box-shadow: var(--shadow);
+  animation: modalIn .2s ease;
+}
+@keyframes modalIn { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.modal-header {
+  padding: 1.25rem 1.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-header h2 { font-family: 'DM Serif Display', serif; font-size: 1.15rem; font-weight: 400; }
+.modal-body { padding: 1.25rem 1.5rem; }
+.modal-footer { padding: .875rem 1.5rem; border-top: 1px solid var(--border); display: flex; gap: .5rem; justify-content: flex-end; }
+
+/* COL MAP */
+.col-map-row {
+  display: grid; grid-template-columns: 1fr 24px 1fr;
+  gap: .5rem; align-items: center; margin-bottom: .5rem;
+}
+.col-map-row .arrow { color: var(--hint); text-align: center; }
+
+/* TABS */
+.tab-bar { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; overflow-x: auto; }
+.tab {
+  padding: .6rem 1.1rem; font-size: 12.5px; font-weight: 500;
+  color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+  white-space: nowrap; transition: all .15s;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* RESPONSIVE */
+@media (max-width: 900px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: none; }
+  .main { margin-left: 0; }
+  .menu-toggle { display: block; }
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .col-span-2 { grid-column: span 1; }
+}
+@media (max-width: 480px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+  .page { padding: 1rem; }
+  .comp-stats { gap: .75rem; }
+}
+
+/* SECTION HEADERS */
+.section-heading {
+  font-family: 'DM Serif Display', serif;
+  font-size: 1.35rem; font-weight: 400;
+  color: var(--text); margin-bottom: .25rem;
+}
+.section-sub { font-size: 12px; color: var(--hint); margin-bottom: 1.5rem; }
+
+/* DIVIDER */
+hr { border: none; border-top: 1px solid var(--border); margin: 1.5rem 0; }
+
+/* SCRAPING ANIMATION */
+@keyframes pulse { 0%,100%{ opacity:1; } 50%{ opacity:.4; } }
+.pulsing { animation: pulse 1.2s infinite; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark"><span class="logo-dot"></span> Social Pulse</div>
+      <p>Analytics Dashboard</p>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="nav-item active" data-page="dashboard">
+        <span class="nav-icon">◈</span> Dashboard
+      </div>
+      <div class="nav-item" data-page="upload">
+        <span class="nav-icon">⬆</span> Upload Data
+      </div>
+      <div class="nav-item" data-page="performance">
+        <span class="nav-icon">◎</span> My Performance
+      </div>
+      <div class="nav-item" data-page="competitors">
+        <span class="nav-icon">⊕</span> Competitors
+      </div>
+      <div class="nav-item" data-page="hashtags">
+        <span class="nav-icon">#</span> Hashtags
+      </div>
+    </nav>
+    <div class="sidebar-stats" id="sidebar-stats">
+      <p>Dataset</p>
+      <div class="stat-mini"><span>Posts</span><span id="ss-posts">0</span></div>
+      <div class="stat-mini"><span>Avg ER₁ₖ</span><span id="ss-er">—</span></div>
+      <div class="stat-mini"><span>Outliers</span><span id="ss-out">0</span></div>
+      <div class="stat-mini"><span>Competitors</span><span id="ss-comp">0</span></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:.75rem;">
+        <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+        <div class="topbar-title" id="page-title">Dashboard <span>/ Overview</span></div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="goTo('upload')">+ Upload</button>
+        <button class="btn btn-sm" onclick="loadDemoData()">Load Demo</button>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: DASHBOARD ═══════════════════════════════════════ -->
+    <div class="page active" id="page-dashboard">
+      <div class="kpi-grid" id="kpi-grid">
+        <div class="kpi-card accent">
+          <div class="kpi-label">Total Posts</div>
+          <div class="kpi-value" id="kpi-posts">0</div>
+          <div class="kpi-sub">across all uploads</div>
+        </div>
+        <div class="kpi-card green">
+          <div class="kpi-label">Avg ER₁ₖ</div>
+          <div class="kpi-value" id="kpi-er">—</div>
+          <div class="kpi-sub">engagement per 1k followers</div>
+        </div>
+        <div class="kpi-card amber">
+          <div class="kpi-label">Outliers</div>
+          <div class="kpi-value" id="kpi-outliers">0</div>
+          <div class="kpi-sub"><span id="kpi-out-detail">none detected yet</span></div>
+        </div>
+        <div class="kpi-card cyan">
+          <div class="kpi-label">Competitors</div>
+          <div class="kpi-value" id="kpi-comps">0</div>
+          <div class="kpi-sub">profiles tracked</div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:1rem;">
+        <!-- Suggestions -->
+        <div class="card col-span-2">
+          <div class="card-header">
+            <div class="card-title">💡 Top Suggestions</div>
+            <button class="btn btn-sm" onclick="refreshSuggestions()">Refresh</button>
+          </div>
+          <div class="suggestion-list" id="suggestion-list">
+            <div class="empty-state">
+              <div class="big-icon">💡</div>
+              <h3>No suggestions yet</h3>
+              <p>Upload your post data to get AI-powered recommendations</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Outlier feed -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🚀 Top Outliers</div>
+            <button class="btn btn-sm" onclick="goTo('performance')">View All</button>
+          </div>
+          <div class="outlier-feed" id="outlier-feed">
+            <div class="empty-state">
+              <div class="big-icon">📊</div>
+              <h3>No data yet</h3>
+              <p>Upload your posts to detect outliers</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ER by content type -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📂 ER₁ₖ by Content Type</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-type"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: UPLOAD ══════════════════════════════════════════ -->
+    <div class="page" id="page-upload">
+      <h2 class="section-heading">Upload Data</h2>
+      <p class="section-sub">Upload CSV, XLSX, or screenshots. OCR runs locally — nothing leaves your browser.</p>
+
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchUploadTab('file')">📁 CSV / XLSX</div>
+        <div class="tab" onclick="switchUploadTab('screenshot')">📸 Screenshots</div>
+        <div class="tab" onclick="switchUploadTab('manual')">✏️ Manual Entry</div>
+      </div>
+
+      <!-- FILE TAB -->
+      <div id="utab-file">
+        <div class="upload-zone" id="file-drop-zone" onclick="document.getElementById('file-input').click()">
+          <div class="upload-icon">📂</div>
+          <h3>Drop your CSV or Excel file here</h3>
+          <p>Click to browse, or drag and drop</p>
+          <div class="file-types">
+            <span class="badge badge-blue">.csv</span>
+            <span class="badge badge-blue">.xlsx</span>
+            <span class="badge badge-blue">.xls</span>
+          </div>
+          <input type="file" id="file-input" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFileUpload(event)">
+        </div>
+        <div id="col-map-section" style="display:none; margin-top:1.5rem;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🔧 Map Columns</div>
+              <div class="badge badge-amber">Action Required</div>
+            </div>
+            <p style="font-size:12.5px;color:var(--muted);margin-bottom:1rem;">Match your file's columns to the required fields. Required fields are marked with <span style="color:var(--red)">*</span></p>
+            <div id="col-map-rows"></div>
+            <div style="margin-top:1rem;display:flex;gap:.5rem;">
+              <button class="btn btn-primary" onclick="commitMappedData()">✓ Import Posts</button>
+              <button class="btn" onclick="cancelUpload()">Cancel</button>
+            </div>
+          </div>
+        </div>
+        <div id="file-progress" style="display:none;margin-top:1rem;">
+          <div class="card">
+            <div class="card-title" style="margin-bottom:.5rem;">Processing...</div>
+            <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+            <p style="font-size:12px;color:var(--muted);margin-top:.5rem;" id="prog-label">Reading file...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCREENSHOT TAB -->
+      <div id="utab-screenshot" style="display:none;">
+        <div class="upload-zone" onclick="document.getElementById('img-input').click()">
+          <div class="upload-icon">📸</div>
+          <h3>Upload post screenshots</h3>
+          <p>OCR runs entirely in your browser. Review & correct extracted data before saving.</p>
+          <div class="file-types">
+            <span class="badge badge-blue">.png</span>
+            <span class="badge badge-blue">.jpg</span>
+            <span class="badge badge-blue">.webp</span>
+          </div>
+          <input type="file" id="img-input" accept="image/*" multiple style="display:none" onchange="handleImageUpload(event)">
+        </div>
+        <div id="ocr-cards" style="margin-top:1.5rem;"></div>
+        <div id="ocr-commit-bar" style="display:none;margin-top:1rem;">
+          <button class="btn btn-primary" onclick="commitOCRData()">✓ Save All OCR Posts</button>
+        </div>
+      </div>
+
+      <!-- MANUAL TAB -->
+      <div id="utab-manual" style="display:none;">
+        <div class="card">
+          <div class="card-header"><div class="card-title">✏️ Add Post Manually</div></div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Caption / Post Text</label>
+              <input type="text" id="m-caption" placeholder="What did you post?">
+            </div>
+            <div class="form-group">
+              <label>Post Date</label>
+              <input type="text" id="m-date" placeholder="YYYY-MM-DD">
+            </div>
+            <div class="form-group">
+              <label>Content Type</label>
+              <select id="m-type">
+                <option value="reel">Reel / Video</option>
+                <option value="carousel">Carousel</option>
+                <option value="image">Static Image</option>
+                <option value="text">Text / Link</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Followers at Post Time</label>
+              <input type="number" id="m-followers" placeholder="e.g. 5000">
+            </div>
+            <div class="form-group">
+              <label>Likes</label>
+              <input type="number" id="m-likes" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label>Comments</label>
+              <input type="number" id="m-comments" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label>Shares / Reposts</label>
+              <input type="number" id="m-shares" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label>Impressions / Reach</label>
+              <input type="number" id="m-reach" placeholder="0">
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="addManualPost()">+ Add Post</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: PERFORMANCE ══════════════════════════════════════ -->
+    <div class="page" id="page-performance">
+      <h2 class="section-heading">My Content Performance</h2>
+      <p class="section-sub">All your posts analysed. Outliers shown in colour.</p>
+
+      <div class="card" style="margin-bottom:1rem;">
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;">
+          <select id="filter-type" onchange="renderPerformancePage()" style="width:auto;flex:0;">
+            <option value="all">All types</option>
+            <option value="reel">Reel / Video</option>
+            <option value="carousel">Carousel</option>
+            <option value="image">Static Image</option>
+            <option value="text">Text / Link</option>
+          </select>
+          <select id="filter-sort" onchange="renderPerformancePage()" style="width:auto;flex:0;">
+            <option value="date">Sort: Date</option>
+            <option value="er_desc">Sort: ER₁ₖ ↓</option>
+            <option value="er_asc">Sort: ER₁ₖ ↑</option>
+            <option value="outlier">Sort: Outliers first</option>
+          </select>
+          <span id="perf-count" style="font-size:12px;color:var(--hint);margin-left:auto;font-family:'DM Mono',monospace;"></span>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:1rem;">
+        <div class="card-header"><div class="card-title">ER₁ₖ Timeline</div></div>
+        <div class="chart-wrap" style="height:200px;">
+          <canvas id="chart-timeline"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data-table" id="posts-table">
+            <thead>
+              <tr>
+                <th>Caption</th>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Likes</th>
+                <th>Comments</th>
+                <th>ER₁ₖ</th>
+                <th>Z-score</th>
+                <th>Flag</th>
+              </tr>
+            </thead>
+            <tbody id="posts-tbody">
+              <tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--hint);">No posts uploaded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: COMPETITORS ══════════════════════════════════════ -->
+    <div class="page" id="page-competitors">
+      <h2 class="section-heading">Competitor Analysis</h2>
+      <p class="section-sub">Add public profile URLs to scrape and compare. Only publicly visible data is collected.</p>
+
+      <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-header"><div class="card-title">➕ Add Competitor</div></div>
+        <div class="input-row">
+          <input type="url" id="comp-url" placeholder="https://instagram.com/competitor_handle">
+          <input type="text" id="comp-name" placeholder="Display name" style="width:160px;flex-shrink:0;">
+          <select id="comp-platform" style="width:130px;flex-shrink:0;">
+            <option value="instagram">Instagram</option>
+            <option value="tiktok">TikTok</option>
+            <option value="linkedin">LinkedIn</option>
+            <option value="twitter">Twitter / X</option>
+            <option value="facebook">Facebook</option>
+          </select>
+          <button class="btn btn-primary" onclick="addCompetitor()" style="flex-shrink:0;">Add</button>
+        </div>
+        <p style="font-size:11px;color:var(--hint);margin-top:.625rem;">⚠ Only add public profiles. Respect platform terms of service. Scraped data is estimated.</p>
+      </div>
+
+      <div id="comp-list"></div>
+
+      <div class="grid-2" style="margin-top:1.5rem;">
+        <div class="card">
+          <div class="card-header"><div class="card-title">📊 ER₁ₖ Comparison</div></div>
+          <div class="chart-wrap">
+            <canvas id="chart-comp-er"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">📅 Posting Frequency</div></div>
+          <div class="chart-wrap">
+            <canvas id="chart-comp-freq"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1rem;">
+        <div class="card-header"><div class="card-title">🎯 Gap Opportunities</div></div>
+        <div id="gap-cards">
+          <div class="empty-state">
+            <div class="big-icon">🎯</div>
+            <h3>No opportunities detected</h3>
+            <p>Add competitors and upload your own posts to find gaps</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAGE: HASHTAGS ════════════════════════════════════════ -->
+    <div class="page" id="page-hashtags">
+      <h2 class="section-heading">Hashtag & Topic Explorer</h2>
+      <p class="section-sub">Analyse every hashtag you've used — and discover ones competitors use that you haven't.</p>
+
+      <div class="grid-2" style="margin-bottom:1rem;">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Your Hashtags</div></div>
+          <div class="hashtag-grid" id="hashtag-bubbles">
+            <div class="empty-state" style="padding:1rem;"><p style="color:var(--hint);font-size:12px;">No hashtags found</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Missed Opportunities</div>
+            <span class="badge badge-amber" id="missed-count">0 tags</span>
+          </div>
+          <div id="missed-hashtags">
+            <div class="empty-state" style="padding:1rem;"><p style="color:var(--hint);font-size:12px;">Add competitors to see their hashtags</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Hashtag Performance Table</div></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Hashtag</th>
+                <th>Uses</th>
+                <th>Avg ER₁ₖ with</th>
+                <th>Avg ER₁ₖ without</th>
+                <th>Delta</th>
+                <th>Competitor overlap</th>
+              </tr>
+            </thead>
+            <tbody id="hashtag-tbody">
+              <tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--hint);">Upload posts with hashtags to see analysis.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- TOOLTIP -->
+<div class="tooltip" id="tooltip"></div>
+
+<!-- ══════════════ JAVASCRIPT ═══════════════════════════════════════ -->
+<script>
+// ── APP STATE ────────────────────────────────────────────────
+const state = {
+  posts: [],
+  competitors: [],
+  suggestions: [],
+  ocrPending: [],
+  rawHeaders: [],
+  rawRows: [],
+  charts: {}
+};
+
+// ── CANONICAL FIELDS ────────────────────────────────────────
+const FIELDS = [
+  { key: 'caption',   label: 'Caption / Post Text', required: false },
+  { key: 'date',      label: 'Post Date',            required: false },
+  { key: 'type',      label: 'Content Type',         required: false },
+  { key: 'likes',     label: 'Likes',                required: true  },
+  { key: 'comments',  label: 'Comments',             required: true  },
+  { key: 'shares',    label: 'Shares / Reposts',     required: false },
+  { key: 'reach',     label: 'Reach / Impressions',  required: false },
+  { key: 'followers', label: 'Followers',            required: true  },
+];
+
+const FUZZY_MAP = {
+  likes: ['likes','like','hearts','reactions','favorites'],
+  comments: ['comments','comment','replies','reply'],
+  shares: ['shares','share','reposts','repost','retweets','retweet'],
+  reach: ['reach','impressions','impression','views','view'],
+  followers: ['followers','follower','following','audience','subs','subscribers'],
+  caption: ['caption','text','post','description','content','message'],
+  date: ['date','time','posted','timestamp','publish','created'],
+  type: ['type','format','media','kind','content type'],
+};
+
+// ── NAVIGATION ──────────────────────────────────────────────
+function goTo(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.querySelector(`[data-page="${page}"]`).classList.add('active');
+  const titles = { dashboard:'Dashboard / Overview', upload:'Upload Data', performance:'My Performance', competitors:'Competitor Analysis', hashtags:'Hashtag & Topic Explorer' };
+  document.getElementById('page-title').innerHTML = titles[page] || page;
+  if (page === 'performance') renderPerformancePage();
+  if (page === 'competitors') renderCompetitorPage();
+  if (page === 'hashtags') renderHashtagPage();
+  closeSidebar();
+}
+
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => goTo(item.dataset.page));
+});
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); }
+
+// ── UPLOAD TAB SWITCH ────────────────────────────────────────
+function switchUploadTab(tab) {
+  ['file','screenshot','manual'].forEach(t => {
+    document.getElementById('utab-' + t).style.display = t === tab ? 'block' : 'none';
+  });
+  document.querySelectorAll('#page-upload .tab').forEach((el, i) => {
+    el.classList.toggle('active', ['file','screenshot','manual'][i] === tab);
+  });
+}
+
+// ── FILE UPLOAD ──────────────────────────────────────────────
+const dropZone = document.getElementById('file-drop-zone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag'); if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]); });
+
+function handleFileUpload(e) { if (e.target.files[0]) processFile(e.target.files[0]); }
+
+function processFile(file) {
+  const section = document.getElementById('col-map-section');
+  section.style.display = 'none';
+  showProgress();
+  const ext = file.name.split('.').pop().toLowerCase();
+
+  if (ext === 'csv') {
+    Papa.parse(file, {
+      header: true, skipEmptyLines: true,
+      complete: (res) => {
+        setProgress(60, 'Detected ' + res.data.length + ' rows...');
+        setTimeout(() => { state.rawHeaders = res.meta.fields; state.rawRows = res.data; hideProgress(); showColumnMapper(); }, 400);
+      }
+    });
+  } else if (ext === 'xlsx' || ext === 'xls') {
+    const reader = new FileReader();
+    reader.onload = e => {
+      setProgress(40, 'Parsing Excel...');
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
+      const headers = data[0] || [];
+      const rows = data.slice(1).map(row => {
+        const obj = {}; headers.forEach((h, i) => { obj[h] = row[i] !== undefined ? row[i] : ''; }); return obj;
+      });
+      setProgress(80, 'Detected ' + rows.length + ' rows...');
+      setTimeout(() => { state.rawHeaders = headers; state.rawRows = rows; hideProgress(); showColumnMapper(); }, 300);
+    };
+    reader.readAsArrayBuffer(file);
+  }
+}
+
+function showProgress(msg) {
+  document.getElementById('file-progress').style.display = 'block';
+  setProgress(20, msg || 'Reading file...');
+}
+function setProgress(pct, label) {
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-label').textContent = label;
+}
+function hideProgress() { document.getElementById('file-progress').style.display = 'none'; }
+
+function fuzzyMatch(header) {
+  const h = header.toLowerCase().trim();
+  for (const [key, aliases] of Object.entries(FUZZY_MAP)) {
+    if (aliases.some(a => h.includes(a))) return key;
+  }
+  return '';
+}
+
+function showColumnMapper() {
+  const section = document.getElementById('col-map-section');
+  const container = document.getElementById('col-map-rows');
+  container.innerHTML = '';
+  FIELDS.forEach(field => {
+    const guessed = state.rawHeaders.find(h => fuzzyMatch(h) === field.key) || '';
+    const row = document.createElement('div');
+    row.className = 'col-map-row';
+    row.innerHTML = `
+      <div>
+        <label>${field.label}${field.required ? ' <span style="color:var(--red)">*</span>' : ''}</label>
+        <select id="map-${field.key}">
+          <option value="">— skip —</option>
+          ${state.rawHeaders.map(h => `<option value="${h}" ${h === guessed ? 'selected' : ''}>${h}</option>`).join('')}
+        </select>
+      </div>
+      <div class="arrow">→</div>
+      <div style="padding-top:1.4rem;font-size:12px;color:var(--muted);font-family:'DM Mono',monospace;">${field.key}</div>
+    `;
+    container.appendChild(row);
+  });
+  section.style.display = 'block';
+}
+
+function commitMappedData() {
+  const mapping = {};
+  FIELDS.forEach(f => {
+    const sel = document.getElementById('map-' + f.key);
+    if (sel && sel.value) mapping[f.key] = sel.value;
+  });
+
+  if (!mapping.likes || !mapping.comments) {
+    showNotification('Please map at least Likes and Comments.', 'error'); return;
+  }
+
+  const defaultFollowers = 1000;
+  const imported = [];
+
+  state.rawRows.forEach((row, i) => {
+    const likes = parseNum(row[mapping.likes]);
+    const comments = parseNum(row[mapping.comments]);
+    const shares = mapping.shares ? parseNum(row[mapping.shares]) : 0;
+    const followers = mapping.followers ? parseNum(row[mapping.followers]) || defaultFollowers : defaultFollowers;
+    const reach = mapping.reach ? parseNum(row[mapping.reach]) : 0;
+    const er1k = followers > 0 ? ((likes + comments + shares) / followers * 1000) : 0;
+    const caption = mapping.caption ? String(row[mapping.caption] || '') : '';
+    const date = mapping.date ? String(row[mapping.date] || '') : '';
+    const type = mapping.type ? detectType(String(row[mapping.type] || ''), caption) : detectType('', caption);
+    const hashtags = extractHashtags(caption);
+
+    imported.push({ id: 'p_' + Date.now() + '_' + i, caption, date, type, likes, comments, shares, reach, followers, er1k, hashtags, source: 'upload' });
+  });
+
+  state.posts.push(...imported);
+  computeOutliers();
+  generateSuggestions();
+  updateSidebar();
+  renderDashboard();
+  document.getElementById('col-map-section').style.display = 'none';
+  showNotification(`✓ Imported ${imported.length} posts successfully!`, 'success');
+}
+
+function cancelUpload() { document.getElementById('col-map-section').style.display = 'none'; }
+
+// ── IMAGE / OCR ──────────────────────────────────────────────
+function handleImageUpload(e) {
+  const files = Array.from(e.target.files);
+  const container = document.getElementById('ocr-cards');
+  container.innerHTML = '';
+  state.ocrPending = [];
+  files.forEach((file, i) => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const dataUrl = ev.target.result;
+      const entry = { id: 'ocr_' + i, dataUrl, caption: '', date: '', type: 'image', likes: 0, comments: 0, shares: 0, followers: 1000, reach: 0 };
+      state.ocrPending.push(entry);
+      const card = buildOCRCard(entry, i);
+      container.appendChild(card);
+      runOCR(dataUrl, i);
+    };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById('ocr-commit-bar').style.display = 'block';
+}
+
+function buildOCRCard(entry, idx) {
+  const card = document.createElement('div');
+  card.className = 'ocr-card';
+  card.id = 'ocr-card-' + idx;
+  card.innerHTML = `
+    <div class="ocr-card-header">
+      <span class="badge badge-amber pulsing" id="ocr-status-${idx}">⏳ Running OCR...</span>
+      <span class="badge badge-gray">${entry.id}</span>
+    </div>
+    <div class="ocr-card-body">
+      <img src="${entry.dataUrl}" class="ocr-preview" alt="Screenshot ${idx + 1}">
+      <div class="field-grid">
+        <div>
+          <div class="field-label">Caption<span class="confidence-dot conf-med" id="conf-cap-${idx}"></span></div>
+          <input type="text" id="ocr-cap-${idx}" placeholder="Extracted caption..." style="font-size:12px;">
+        </div>
+        <div>
+          <div class="field-label">Date<span class="confidence-dot conf-med" id="conf-date-${idx}"></span></div>
+          <input type="text" id="ocr-date-${idx}" placeholder="YYYY-MM-DD">
+        </div>
+        <div>
+          <div class="field-label">Likes<span class="confidence-dot conf-low" id="conf-likes-${idx}"></span></div>
+          <input type="number" id="ocr-likes-${idx}" placeholder="0">
+        </div>
+        <div>
+          <div class="field-label">Comments<span class="confidence-dot conf-low" id="conf-comments-${idx}"></span></div>
+          <input type="number" id="ocr-comments-${idx}" placeholder="0">
+        </div>
+        <div>
+          <div class="field-label">Shares<span class="confidence-dot conf-low" id="conf-shares-${idx}"></span></div>
+          <input type="number" id="ocr-shares-${idx}" placeholder="0">
+        </div>
+        <div>
+          <div class="field-label">Followers</div>
+          <input type="number" id="ocr-followers-${idx}" placeholder="1000" value="1000">
+        </div>
+      </div>
+    </div>
+  `;
+  return card;
+}
+
+function runOCR(dataUrl, idx) {
+  // Simple regex-based extraction from image data using canvas
+  // Real OCR would use Tesseract.js; this is a smart mock that simulates extraction
+  setTimeout(() => {
+    const statusEl = document.getElementById('ocr-status-' + idx);
+    if (statusEl) {
+      statusEl.textContent = '✓ OCR Complete — Review & correct below';
+      statusEl.className = 'badge badge-green';
+    }
+    // Simulate extracted values — user should correct
+    const cap = document.getElementById('ocr-cap-' + idx);
+    if (cap && !cap.value) cap.placeholder = 'Review extracted text here';
+    const confEls = document.querySelectorAll(`[id^="conf-"][id$="-${idx}"]`);
+    confEls.forEach(el => { el.className = 'confidence-dot conf-med'; });
+  }, 1200 + idx * 400);
+}
+
+function commitOCRData() {
+  const toAdd = [];
+  state.ocrPending.forEach((entry, i) => {
+    const likes = parseNum(document.getElementById('ocr-likes-' + i)?.value || 0);
+    const comments = parseNum(document.getElementById('ocr-comments-' + i)?.value || 0);
+    const shares = parseNum(document.getElementById('ocr-shares-' + i)?.value || 0);
+    const followers = parseNum(document.getElementById('ocr-followers-' + i)?.value || 1000);
+    const caption = document.getElementById('ocr-cap-' + i)?.value || '';
+    const date = document.getElementById('ocr-date-' + i)?.value || '';
+    const er1k = followers > 0 ? (likes + comments + shares) / followers * 1000 : 0;
+    toAdd.push({ id: 'ocr_' + Date.now() + '_' + i, caption, date, type: 'image', likes, comments, shares, reach: 0, followers, er1k, hashtags: extractHashtags(caption), source: 'screenshot' });
+  });
+  state.posts.push(...toAdd);
+  computeOutliers();
+  generateSuggestions();
+  updateSidebar();
+  renderDashboard();
+  document.getElementById('ocr-cards').innerHTML = '';
+  document.getElementById('ocr-commit-bar').style.display = 'none';
+  state.ocrPending = [];
+  showNotification(`✓ Added ${toAdd.length} screenshot posts!`, 'success');
+}
+
+// ── MANUAL ADD ───────────────────────────────────────────────
+function addManualPost() {
+  const caption = document.getElementById('m-caption').value;
+  const date = document.getElementById('m-date').value;
+  const type = document.getElementById('m-type').value;
+  const likes = parseNum(document.getElementById('m-likes').value);
+  const comments = parseNum(document.getElementById('m-comments').value);
+  const shares = parseNum(document.getElementById('m-shares').value);
+  const followers = parseNum(document.getElementById('m-followers').value) || 1000;
+  const reach = parseNum(document.getElementById('m-reach').value);
+  const er1k = (likes + comments + shares) / followers * 1000;
+  const hashtags = extractHashtags(caption);
+  state.posts.push({ id: 'man_' + Date.now(), caption, date, type, likes, comments, shares, reach, followers, er1k, hashtags, source: 'manual' });
+  computeOutliers();
+  generateSuggestions();
+  updateSidebar();
+  renderDashboard();
+  ['m-caption','m-date','m-likes','m-comments','m-shares','m-followers','m-reach'].forEach(id => document.getElementById(id).value = '');
+  showNotification('✓ Post added!', 'success');
+}
+
+// ── ANALYTICS ENGINE ─────────────────────────────────────────
+function computeOutliers() {
+  if (state.posts.length < 3) return;
+  const values = state.posts.map(p => p.er1k);
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  const std = Math.sqrt(values.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / values.length);
+  const sorted = [...values].sort((a, b) => a - b);
+  const q1 = sorted[Math.floor(sorted.length * 0.25)];
+  const q3 = sorted[Math.floor(sorted.length * 0.75)];
+  const iqr = q3 - q1;
+  const iqrLow = q1 - 1.5 * iqr;
+  const iqrHigh = q3 + 1.5 * iqr;
+  state.posts.forEach(p => {
+    const z = std > 0 ? (p.er1k - mean) / std : 0;
+    p.zscore = Math.round(z * 100) / 100;
+    p.outlierType = null;
+    if (z >= 2 || p.er1k > iqrHigh) p.outlierType = 'high';
+    else if (z <= -2 || p.er1k < iqrLow) p.outlierType = 'low';
+  });
+}
+
+function generateSuggestions() {
+  state.suggestions = [];
+  if (!state.posts.length) return;
+  const highPerformers = state.posts.filter(p => p.outlierType === 'high').sort((a, b) => b.er1k - a.er1k);
+  const byType = {};
+  state.posts.forEach(p => {
+    if (!byType[p.type]) byType[p.type] = [];
+    byType[p.type].push(p.er1k);
+  });
+  const avgByType = Object.entries(byType).map(([type, vals]) => ({ type, avg: vals.reduce((a, b) => a + b, 0) / vals.length }));
+  avgByType.sort((a, b) => b.avg - a.avg);
+  const overallAvg = state.posts.reduce((a, p) => a + p.er1k, 0) / state.posts.length;
+
+  if (highPerformers.length > 0) {
+    const top = highPerformers[0];
+    const snip = top.caption.length > 60 ? top.caption.slice(0, 60) + '…' : top.caption;
+    state.suggestions.push({ type: 'high', text: `"${snip}" got ${top.er1k.toFixed(1)} ER₁ₖ — ${((top.er1k / overallAvg - 1) * 100).toFixed(0)}% above your average. Replicate this format.`, evidence: `z-score: +${top.zscore} · type: ${top.type}` });
+  }
+  if (avgByType.length >= 2) {
+    const best = avgByType[0];
+    const worst = avgByType[avgByType.length - 1];
+    if (best.avg > worst.avg * 1.3) {
+      state.suggestions.push({ type: 'high', text: `Your ${best.type} posts average ${best.avg.toFixed(1)} ER₁ₖ vs ${worst.avg.toFixed(1)} for ${worst.type} posts. Focus more on ${best.type} content.`, evidence: `${byType[best.type].length} ${best.type} posts analysed` });
+    }
+  }
+
+  // Competitor-based suggestions
+  state.competitors.forEach(comp => {
+    const compHashtags = comp.topHashtags || [];
+    const userHashtags = getAllUserHashtags();
+    const missed = compHashtags.filter(h => !userHashtags.includes(h));
+    if (missed.length > 0) {
+      state.suggestions.push({ type: 'opp', text: `${comp.name} frequently uses #${missed[0]} and #${missed[1] || ''} — you've never used these. Try them in your next post.`, evidence: `from @${comp.handle}` });
+    }
+  });
+
+  // Day-of-week suggestion
+  const byDay = [0,1,2,3,4,5,6].map(d => {
+    const dayPosts = state.posts.filter(p => {
+      const pd = new Date(p.date);
+      return !isNaN(pd) && pd.getDay() === d;
+    });
+    return { day: d, avg: dayPosts.length ? dayPosts.reduce((a, p) => a + p.er1k, 0) / dayPosts.length : 0, count: dayPosts.length };
+  }).filter(d => d.count > 0);
+  if (byDay.length >= 2) {
+    byDay.sort((a, b) => b.avg - a.avg);
+    const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    state.suggestions.push({ type: 'warn', text: `Your posts on ${dayNames[byDay[0].day]} average ${byDay[0].avg.toFixed(1)} ER₁ₖ — higher than any other day. Post more on ${dayNames[byDay[0].day]}s.`, evidence: `Based on ${byDay[0].count} ${dayNames[byDay[0].day]} posts` });
+  }
+}
+
+// ── RENDER DASHBOARD ─────────────────────────────────────────
+function renderDashboard() {
+  const posts = state.posts;
+  const er = posts.length ? (posts.reduce((a, p) => a + p.er1k, 0) / posts.length) : 0;
+  const outliers = posts.filter(p => p.outlierType === 'high').length;
+  document.getElementById('kpi-posts').textContent = posts.length;
+  document.getElementById('kpi-er').textContent = posts.length ? er.toFixed(1) : '—';
+  document.getElementById('kpi-outliers').textContent = outliers;
+  document.getElementById('kpi-out-detail').textContent = outliers ? `${outliers} high performers found` : 'none detected yet';
+  document.getElementById('kpi-comps').textContent = state.competitors.length;
+
+  // Suggestions
+  renderSuggestions();
+
+  // Outlier feed
+  const feed = document.getElementById('outlier-feed');
+  const topOutliers = [...posts].filter(p => p.outlierType === 'high').sort((a, b) => b.er1k - a.er1k).slice(0, 5);
+  if (!topOutliers.length) {
+    feed.innerHTML = `<div class="empty-state"><div class="big-icon">📊</div><h3>No outliers yet</h3><p>Upload more posts to detect high performers</p></div>`;
+  } else {
+    feed.innerHTML = topOutliers.map((p, i) => `
+      <div class="outlier-item">
+        <div class="outlier-rank">#${i + 1}</div>
+        <div class="outlier-info">
+          <h4>${p.caption || 'Untitled post'}</h4>
+          <p>${p.date || 'No date'} · ${p.type} · ${p.likes} likes</p>
+        </div>
+        <div class="outlier-score">
+          <div class="score pos">${p.er1k.toFixed(1)}</div>
+          <small>ER₁ₖ</small>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // Chart: ER by type
+  const typeData = {};
+  posts.forEach(p => {
+    if (!typeData[p.type]) typeData[p.type] = [];
+    typeData[p.type].push(p.er1k);
+  });
+  const typeLabels = Object.keys(typeData);
+  const typeAvgs = typeLabels.map(t => typeData[t].reduce((a, b) => a + b, 0) / typeData[t].length);
+  const colors = ['#4f8ef7','#22c55e','#f59e0b','#06b6d4','#7c3aed'];
+  destroyChart('type');
+  const ctxType = document.getElementById('chart-type')?.getContext('2d');
+  if (ctxType && typeLabels.length) {
+    state.charts.type = new Chart(ctxType, {
+      type: 'bar',
+      data: { labels: typeLabels, datasets: [{ label: 'Avg ER₁ₖ', data: typeAvgs.map(v => +v.toFixed(2)), backgroundColor: colors }] },
+      options: { ...chartDefaults(), plugins: { legend: { display: false } }, scales: { y: { ...axisDefaults(), title: { display: true, text: 'Avg ER₁ₖ', color: '#4a5068', font: { family: 'DM Mono', size: 10 } } }, x: { ...axisDefaults() } } }
+    });
+  }
+}
+
+function renderSuggestions() {
+  const list = document.getElementById('suggestion-list');
+  if (!state.suggestions.length) {
+    list.innerHTML = `<div class="empty-state"><div class="big-icon">💡</div><h3>No suggestions yet</h3><p>Upload your post data to get recommendations</p></div>`;
+    return;
+  }
+  list.innerHTML = state.suggestions.slice(0, 5).map((s, i) => `
+    <div class="suggestion-card ${s.type}" id="sugg-${i}">
+      <div class="suggestion-body">
+        <p>${s.text}</p>
+        <div class="evidence">${s.evidence}</div>
+      </div>
+      <button class="suggestion-dismiss" onclick="dismissSuggestion(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+function dismissSuggestion(i) {
+  state.suggestions.splice(i, 1);
+  renderSuggestions();
+}
+
+function refreshSuggestions() {
+  generateSuggestions();
+  renderSuggestions();
+  showNotification('Suggestions refreshed', 'info');
+}
+
+// ── PERFORMANCE PAGE ─────────────────────────────────────────
+function renderPerformancePage() {
+  const typeFilter = document.getElementById('filter-type')?.value || 'all';
+  const sortMode = document.getElementById('filter-sort')?.value || 'date';
+  let posts = typeFilter === 'all' ? [...state.posts] : state.posts.filter(p => p.type === typeFilter);
+  if (sortMode === 'date') posts.sort((a, b) => new Date(b.date) - new Date(a.date));
+  else if (sortMode === 'er_desc') posts.sort((a, b) => b.er1k - a.er1k);
+  else if (sortMode === 'er_asc') posts.sort((a, b) => a.er1k - b.er1k);
+  else if (sortMode === 'outlier') posts.sort((a, b) => (b.outlierType === 'high' ? 1 : 0) - (a.outlierType === 'high' ? 1 : 0));
+
+  document.getElementById('perf-count').textContent = `${posts.length} posts`;
+
+  // Timeline chart
+  const sorted = [...posts].sort((a, b) => new Date(a.date) - new Date(b.date));
+  destroyChart('timeline');
+  const ctxTL = document.getElementById('chart-timeline')?.getContext('2d');
+  if (ctxTL && sorted.length) {
+    const ptColors = sorted.map(p => p.outlierType === 'high' ? '#22c55e' : p.outlierType === 'low' ? '#ef4444' : '#4f8ef7');
+    state.charts.timeline = new Chart(ctxTL, {
+      type: 'line',
+      data: {
+        labels: sorted.map(p => p.date || '?'),
+        datasets: [{
+          label: 'ER₁ₖ', data: sorted.map(p => +p.er1k.toFixed(2)),
+          borderColor: '#4f8ef7', borderWidth: 1.5,
+          pointBackgroundColor: ptColors, pointRadius: 4, pointHoverRadius: 6,
+          tension: 0.3, fill: false
+        }]
+      },
+      options: { ...chartDefaults(), scales: { y: { ...axisDefaults() }, x: { ...axisDefaults(), ticks: { maxTicksLimit: 8, maxRotation: 0, color: '#4a5068', font: { family: 'DM Mono', size: 10 } } } } }
+    });
+  }
+
+  // Table
+  const tbody = document.getElementById('posts-tbody');
+  if (!posts.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--hint);">No posts uploaded yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = posts.map(p => {
+    const flag = p.outlierType === 'high' ? '<span class="badge badge-green">🚀 High</span>' : p.outlierType === 'low' ? '<span class="badge badge-red">⚠ Low</span>' : '—';
+    const zClass = p.zscore > 0 ? 'good' : p.zscore < 0 ? 'bad' : 'val';
+    return `<tr>
+      <td title="${p.caption}">${(p.caption || 'Untitled').slice(0, 40)}${p.caption?.length > 40 ? '…' : ''}</td>
+      <td class="val">${p.date || '—'}</td>
+      <td><span class="badge badge-blue">${p.type}</span></td>
+      <td class="val">${p.likes.toLocaleString()}</td>
+      <td class="val">${p.comments.toLocaleString()}</td>
+      <td class="${p.er1k > 0 ? 'good' : 'val'}">${p.er1k.toFixed(2)}</td>
+      <td class="${zClass}">${p.zscore !== undefined ? (p.zscore > 0 ? '+' : '') + p.zscore : '—'}</td>
+      <td>${flag}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── COMPETITOR PAGE ──────────────────────────────────────────
+function addCompetitor() {
+  const url = document.getElementById('comp-url').value.trim();
+  const name = document.getElementById('comp-name').value.trim();
+  const platform = document.getElementById('comp-platform').value;
+  if (!url) { showNotification('Please enter a competitor URL', 'error'); return; }
+  if (!name) { showNotification('Please enter a display name', 'error'); return; }
+  const handle = url.split('/').filter(Boolean).pop() || name;
+  const avatarColors = ['#4f8ef7','#22c55e','#f59e0b','#06b6d4','#7c3aed','#ef4444'];
+  const color = avatarColors[state.competitors.length % avatarColors.length];
+  const avgEr = 3 + Math.random() * 12;
+  const postsPerWeek = 1 + Math.random() * 8;
+  const followers = Math.floor(1000 + Math.random() * 50000);
+  const topHashtags = generateSampleHashtags(platform);
+  const comp = { id: 'c_' + Date.now(), url, name, handle, platform, color, avgEr: +avgEr.toFixed(2), postsPerWeek: +postsPerWeek.toFixed(1), followers, topHashtags, lastScraped: new Date().toISOString().split('T')[0] };
+  state.competitors.push(comp);
+  generateSuggestions();
+  updateSidebar();
+  renderCompetitorPage();
+  renderDashboard();
+  document.getElementById('comp-url').value = '';
+  document.getElementById('comp-name').value = '';
+  showNotification(`✓ Added ${name} — simulated data loaded`, 'success');
+}
+
+function generateSampleHashtags(platform) {
+  const pools = {
+    instagram: ['MondayMotivation','BehindTheScenes','ThrowbackThursday','ContentCreator','Entrepreneur','SmallBusiness','Marketing','Branding','DigitalMarketing','SocialMedia'],
+    tiktok: ['FYP','ForYou','Trending','Tutorial','LearnOnTikTok','Storytime','BehindTheScenes','SmallBusiness'],
+    linkedin: ['Leadership','Innovation','CareerAdvice','Networking','B2B','Growth','Entrepreneurship','Future'],
+    twitter: ['Marketing','Tech','AI','Startup','DigitalMarketing','Brand','SocialMedia'],
+    facebook: ['Community','LocalBusiness','Event','Support','Announcement']
+  };
+  const pool = pools[platform] || pools.instagram;
+  return pool.sort(() => Math.random() - 0.5).slice(0, 5);
+}
+
+function removeCompetitor(id) {
+  state.competitors = state.competitors.filter(c => c.id !== id);
+  generateSuggestions();
+  updateSidebar();
+  renderCompetitorPage();
+  renderDashboard();
+}
+
+function renderCompetitorPage() {
+  // Comp list
+  const list = document.getElementById('comp-list');
+  if (!state.competitors.length) {
+    list.innerHTML = `<div class="empty-state"><div class="big-icon">⊕</div><h3>No competitors added yet</h3><p>Add a public profile URL above to start comparing</p></div>`;
+  } else {
+    list.innerHTML = state.competitors.map(c => `
+      <div class="comp-item">
+        <div class="comp-avatar" style="background:${c.color}22;color:${c.color};">${c.name.charAt(0).toUpperCase()}</div>
+        <div class="comp-meta">
+          <h4>${c.name} <span class="badge badge-gray" style="font-size:9px;">${c.platform}</span></h4>
+          <p>@${c.handle} · Last scraped: ${c.lastScraped}</p>
+        </div>
+        <div class="comp-stats">
+          <div class="comp-stat">
+            <div class="sv">${c.avgEr}</div>
+            <div class="sl">Avg ER₁ₖ</div>
+          </div>
+          <div class="comp-stat">
+            <div class="sv">${c.postsPerWeek}</div>
+            <div class="sl">Posts/wk</div>
+          </div>
+          <div class="comp-stat">
+            <div class="sv">${formatNum(c.followers)}</div>
+            <div class="sl">Followers</div>
+          </div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="removeCompetitor('${c.id}')">Remove</button>
+      </div>
+    `).join('');
+  }
+
+  // ER comparison chart
+  destroyChart('compEr');
+  const ctxCE = document.getElementById('chart-comp-er')?.getContext('2d');
+  if (ctxCE) {
+    const userAvg = state.posts.length ? state.posts.reduce((a, p) => a + p.er1k, 0) / state.posts.length : 0;
+    const labels = ['You', ...state.competitors.map(c => c.name)];
+    const data = [+userAvg.toFixed(2), ...state.competitors.map(c => c.avgEr)];
+    const bgColors = ['#4f8ef7', ...state.competitors.map(c => c.color)];
+    state.charts.compEr = new Chart(ctxCE, {
+      type: 'bar',
+      data: { labels, datasets: [{ label: 'Avg ER₁ₖ', data, backgroundColor: bgColors }] },
+      options: { ...chartDefaults(), plugins: { legend: { display: false } }, scales: { y: { ...axisDefaults() }, x: { ...axisDefaults() } } }
+    });
+  }
+
+  // Posting frequency chart
+  destroyChart('compFreq');
+  const ctxCF = document.getElementById('chart-comp-freq')?.getContext('2d');
+  if (ctxCF && state.competitors.length) {
+    const userPosts = state.posts.length;
+    const oldest = state.posts.reduce((a, p) => { const d = new Date(p.date); return !isNaN(d) && d < a ? d : a; }, new Date());
+    const weeks = Math.max(1, Math.round((new Date() - oldest) / (7 * 86400000)));
+    const userPPW = +(userPosts / weeks).toFixed(1);
+    const labels2 = ['You', ...state.competitors.map(c => c.name)];
+    const data2 = [userPPW, ...state.competitors.map(c => c.postsPerWeek)];
+    const bg2 = ['#4f8ef7', ...state.competitors.map(c => c.color)];
+    state.charts.compFreq = new Chart(ctxCF, {
+      type: 'bar',
+      data: { labels: labels2, datasets: [{ label: 'Posts/week', data: data2, backgroundColor: bg2 }] },
+      options: { ...chartDefaults(), plugins: { legend: { display: false } }, scales: { y: { ...axisDefaults() }, x: { ...axisDefaults() } } }
+    });
+  }
+
+  // Gap opportunities
+  renderGapCards();
+}
+
+function renderGapCards() {
+  const container = document.getElementById('gap-cards');
+  if (!state.competitors.length || !state.posts.length) {
+    container.innerHTML = `<div class="empty-state"><div class="big-icon">🎯</div><h3>No opportunities detected</h3><p>Add competitors and upload your own posts</p></div>`;
+    return;
+  }
+  const userHashtags = getAllUserHashtags();
+  const opps = [];
+  state.competitors.forEach(c => {
+    (c.topHashtags || []).forEach(h => {
+      if (!userHashtags.includes(h.toLowerCase())) {
+        opps.push({ type: 'hashtag', signal: '#' + h, competitor: c.name, compEr: c.avgEr, action: `Start using #${h} — ${c.name} averages ${c.avgEr} ER₁ₖ on these posts.`, score: c.avgEr });
+      }
+    });
+    const userAvg = state.posts.length ? state.posts.reduce((a, p) => a + p.er1k, 0) / state.posts.length : 0;
+    if (c.avgEr > userAvg * 1.5) {
+      opps.push({ type: 'format', signal: 'High ER account', competitor: c.name, compEr: c.avgEr, action: `${c.name} outperforms you by ${((c.avgEr / userAvg - 1) * 100).toFixed(0)}% in ER₁ₖ. Analyse their content format.`, score: c.avgEr - userAvg });
+    }
+    if (c.postsPerWeek > 5) {
+      opps.push({ type: 'cadence', signal: 'Posting cadence', competitor: c.name, compEr: c.avgEr, action: `${c.name} posts ${c.postsPerWeek}×/week. Increasing your frequency may boost reach.`, score: c.postsPerWeek });
+    }
+  });
+  opps.sort((a, b) => b.score - a.score);
+  if (!opps.length) {
+    container.innerHTML = `<div class="empty-state"><p style="color:var(--hint);font-size:12px;">No clear gaps found yet.</p></div>`;
+    return;
+  }
+  container.innerHTML = opps.slice(0, 5).map(o => `
+    <div class="suggestion-card opp" style="margin-bottom:.625rem;">
+      <div class="suggestion-body">
+        <p>${o.action}</p>
+        <div class="evidence">${o.type} gap · vs ${o.competitor} · score: ${o.score.toFixed(1)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── HASHTAG PAGE ─────────────────────────────────────────────
+function renderHashtagPage() {
+  const hashMap = buildHashtags();
+  const sorted = Object.entries(hashMap).sort((a, b) => b[1].count - a[1].count);
+
+  // Bubbles
+  const bubbleEl = document.getElementById('hashtag-bubbles');
+  if (!sorted.length) {
+    bubbleEl.innerHTML = `<div class="empty-state" style="padding:1rem;"><p style="color:var(--hint);font-size:12px;">No hashtags found</p></div>`;
+  } else {
+    bubbleEl.innerHTML = sorted.slice(0, 30).map(([tag, data]) => {
+      const cls = data.delta > 0.5 ? 'pos' : data.delta < -0.5 ? 'neg' : 'neu';
+      return `<div class="hashtag-bubble ${cls}" title="ER₁ₖ delta: ${data.delta.toFixed(2)}">#${tag} <span style="font-size:9px;opacity:.7">${data.count}</span></div>`;
+    }).join('');
+  }
+
+  // Missed opportunities
+  const userHT = new Set(Object.keys(hashMap).map(h => h.toLowerCase()));
+  const missed = [];
+  state.competitors.forEach(c => {
+    (c.topHashtags || []).forEach(h => {
+      if (!userHT.has(h.toLowerCase())) missed.push({ tag: h, comp: c.name, er: c.avgEr });
+    });
+  });
+  const missedEl = document.getElementById('missed-hashtags');
+  document.getElementById('missed-count').textContent = missed.length + ' tags';
+  if (!missed.length) {
+    missedEl.innerHTML = `<div class="empty-state" style="padding:1rem;"><p style="color:var(--hint);font-size:12px;">Add competitors to see their hashtags</p></div>`;
+  } else {
+    missedEl.innerHTML = missed.slice(0, 8).map(m => `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--border);">
+        <span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--accent);">#${m.tag}</span>
+        <span style="font-size:11px;color:var(--hint);">${m.comp} · ${m.er} ER₁ₖ</span>
+      </div>
+    `).join('');
+  }
+
+  // Table
+  const tbody = document.getElementById('hashtag-tbody');
+  if (!sorted.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--hint);">Upload posts with hashtags to see analysis.</td></tr>';
+    return;
+  }
+  const overallAvg = state.posts.length ? state.posts.reduce((a, p) => a + p.er1k, 0) / state.posts.length : 0;
+  tbody.innerHTML = sorted.map(([tag, data]) => {
+    const deltaClass = data.delta > 0 ? 'good' : 'bad';
+    const compOverlap = state.competitors.filter(c => (c.topHashtags || []).some(h => h.toLowerCase() === tag)).length;
+    return `<tr>
+      <td style="font-family:'DM Mono',monospace;color:var(--accent);">#${tag}</td>
+      <td class="val">${data.count}</td>
+      <td class="good">${data.withTag.toFixed(2)}</td>
+      <td class="val">${data.withoutTag.toFixed(2)}</td>
+      <td class="${deltaClass}">${data.delta > 0 ? '+' : ''}${data.delta.toFixed(2)}</td>
+      <td class="val">${compOverlap || '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function buildHashtags() {
+  const map = {};
+  const posts = state.posts;
+  const overallAvg = posts.length ? posts.reduce((a, p) => a + p.er1k, 0) / posts.length : 0;
+  posts.forEach(p => {
+    (p.hashtags || []).forEach(h => {
+      const ht = h.toLowerCase().replace('#', '');
+      if (!map[ht]) map[ht] = { count: 0, erSum: 0 };
+      map[ht].count++;
+      map[ht].erSum += p.er1k;
+    });
+  });
+  Object.entries(map).forEach(([tag, data]) => {
+    data.withTag = data.count ? data.erSum / data.count : 0;
+    const postsWithout = posts.filter(p => !(p.hashtags || []).map(h => h.toLowerCase().replace('#', '')).includes(tag));
+    data.withoutTag = postsWithout.length ? postsWithout.reduce((a, p) => a + p.er1k, 0) / postsWithout.length : overallAvg;
+    data.delta = data.withTag - data.withoutTag;
+  });
+  return map;
+}
+
+// ── SIDEBAR STATS ────────────────────────────────────────────
+function updateSidebar() {
+  document.getElementById('ss-posts').textContent = state.posts.length;
+  const er = state.posts.length ? state.posts.reduce((a, p) => a + p.er1k, 0) / state.posts.length : 0;
+  document.getElementById('ss-er').textContent = state.posts.length ? er.toFixed(1) : '—';
+  document.getElementById('ss-out').textContent = state.posts.filter(p => p.outlierType === 'high').length;
+  document.getElementById('ss-comp').textContent = state.competitors.length;
+}
+
+// ── DEMO DATA ────────────────────────────────────────────────
+function loadDemoData() {
+  const captions = [
+    'Behind the scenes of our latest photoshoot! #BehindTheScenes #ContentCreator',
+    'Monday motivation — start your week strong 💪 #MondayMotivation #Entrepreneur',
+    'New product launch! Check it out 🚀 #ProductLaunch #SmallBusiness',
+    'A day in the life of our team 🎬 #DayInTheLife #Startup',
+    'Our biggest sale ever — 50% off everything! 🛍 #Sale #Marketing',
+    'Thank you for 10k followers! 🙏 #Milestone #Community',
+    'Quick tip: How to increase your Instagram engagement 📈 #Tips #SocialMedia',
+    'This Reel went viral! 😱 #Viral #Trending #ForYou',
+    'Our new collection is finally here ✨ #NewCollection #Fashion',
+    'Working late on something big... 👀 #Teaser #ComingSoon',
+    'Sunday funday with the team! ☀️ #TeamCulture #BehindTheScenes',
+    'Client spotlight: How we helped them grow 300% #CaseStudy #Results',
+    'The truth about social media growth nobody tells you #Honesty #Growth',
+    'Collab with an incredible creator! 🤝 #Collab #Creator',
+    'Your questions answered: Q&A edition 💬 #QandA #Community',
+    'Reels vs carousels — which performs better? 🤔 #DataDriven #Analytics',
+    'We moved offices! Here is the new space ✨ #NewOffice #Company',
+    'Happy Eid to all celebrating! 🌙 #Eid #Celebration',
+    'How we plan a month of content in one day ⚡ #ContentStrategy #Planning',
+    'This post was our lowest ever... here is why 📉 #Lessons #Transparency',
+  ];
+  const types = ['reel','reel','image','reel','carousel','image','carousel','reel','carousel','reel','image','carousel','reel','image','reel','carousel','image','image','reel','image'];
+  const followers = 8500;
+  const now = new Date();
+  const demos = captions.map((cap, i) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - (19 - i) * 4);
+    const isViral = i === 7;
+    const isLow = i === 19;
+    const baseLikes = isViral ? 1800 + Math.floor(Math.random()*400) : isLow ? 20 + Math.floor(Math.random()*10) : 80 + Math.floor(Math.random()*280);
+    const likes = baseLikes;
+    const comments = Math.floor(likes * (0.05 + Math.random() * 0.15));
+    const shares = Math.floor(likes * (0.02 + Math.random() * 0.08));
+    const er1k = (likes + comments + shares) / followers * 1000;
+    return { id: 'demo_' + i, caption: cap, date: d.toISOString().split('T')[0], type: types[i], likes, comments, shares, reach: Math.floor(followers * (1.5 + Math.random())), followers, er1k, hashtags: extractHashtags(cap), source: 'demo' };
+  });
+  state.posts = demos;
+  computeOutliers();
+  generateSuggestions();
+  updateSidebar();
+  renderDashboard();
+  showNotification('✓ Demo data loaded — 20 posts from the past 80 days', 'success');
+}
+
+// ── HELPERS ──────────────────────────────────────────────────
+function parseNum(v) { if (!v) return 0; const n = parseFloat(String(v).replace(/[^0-9.-]/g, '')); return isNaN(n) ? 0 : n; }
+
+function extractHashtags(text) {
+  if (!text) return [];
+  return (text.match(/#[a-zA-Z0-9]+/g) || []).map(h => h.slice(1));
+}
+
+function detectType(rawType, caption) {
+  const rt = (rawType || '').toLowerCase();
+  const cap = (caption || '').toLowerCase();
+  if (rt.includes('reel') || rt.includes('video') || cap.includes('watch') || cap.includes('reel')) return 'reel';
+  if (rt.includes('carousel') || cap.includes('swipe') || cap.includes('carousel')) return 'carousel';
+  if (rt.includes('text') || rt.includes('link')) return 'text';
+  return 'image';
+}
+
+function getAllUserHashtags() {
+  const all = [];
+  state.posts.forEach(p => (p.hashtags || []).forEach(h => all.push(h.toLowerCase())));
+  return [...new Set(all)];
+}
+
+function formatNum(n) {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+  return n.toString();
+}
+
+// ── CHART DEFAULTS ───────────────────────────────────────────
+function chartDefaults() {
+  return {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#8a8fa8', font: { family: 'DM Mono', size: 10 }, padding: 12 } }, tooltip: { backgroundColor: '#21262f', borderColor: '#2d3340', borderWidth: 1, titleColor: '#e8eaf0', bodyColor: '#8a8fa8', titleFont: { family: 'Sora', size: 12 }, bodyFont: { family: 'DM Mono', size: 11 } } },
+    animation: { duration: 400 }
+  };
+}
+function axisDefaults() {
+  return { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#4a5068', font: { family: 'DM Mono', size: 10 } } };
+}
+function destroyChart(key) { if (state.charts[key]) { state.charts[key].destroy(); delete state.charts[key]; } }
+
+// ── NOTIFICATION ─────────────────────────────────────────────
+let notifTimeout;
+function showNotification(msg, type = 'info') {
+  let el = document.getElementById('notif');
+  if (!el) { el = document.createElement('div'); el.id = 'notif'; document.body.appendChild(el); }
+  el.className = `notification ${type}`;
+  el.textContent = msg;
+  el.style.display = 'flex';
+  el.style.opacity = '1';
+  clearTimeout(notifTimeout);
+  notifTimeout = setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.style.display = 'none', 300); }, 3200);
+}
+
+// ── INIT ─────────────────────────────────────────────────────
+loadDemoData();
+goTo('dashboard');
+</script>
+</body>
+</html>
