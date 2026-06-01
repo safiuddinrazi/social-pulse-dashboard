@@ -508,6 +508,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 1.5rem 0; }
       <div class="topbar-actions">
         <button class="btn btn-primary btn-sm" onclick="goTo('upload')">+ Upload</button>
         <button class="btn btn-sm" onclick="loadDemoData()">Load Demo</button>
+        <button class="btn btn-danger btn-sm" onclick="clearAllData()">🗑 Clear Data</button>
       </div>
     </div>
 
@@ -1715,8 +1716,28 @@ function showNotification(msg, type = 'info') {
   notifTimeout = setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.style.display = 'none', 300); }, 3200);
 }
 
+// ── CLEAR DATA ───────────────────────────────────────────────
+function clearAllData() {
+  if (!confirm('Clear all posts, competitors and suggestions? This cannot be undone.')) return;
+  state.posts = [];
+  state.competitors = [];
+  state.suggestions = [];
+  state.ocrPending = [];
+  Object.keys(state.charts).forEach(k => destroyChart(k));
+  computeOutliers();
+  updateSidebar();
+  renderDashboard();
+  const tbody = document.getElementById('posts-tbody');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--hint);">No posts uploaded yet.</td></tr>';
+  const compList = document.getElementById('comp-list');
+  if (compList) compList.innerHTML = '';
+  const gapCards = document.getElementById('gap-cards');
+  if (gapCards) gapCards.innerHTML = '';
+  showNotification('All data cleared. Upload your own posts to get started.', 'info');
+}
+
 // ── INIT ─────────────────────────────────────────────────────
-loadDemoData();
+// Start empty — click "Load Demo" to see sample data
 goTo('dashboard');
 </script>
 </body>
